@@ -1,7 +1,13 @@
 {% extends 'base.html' %}
 {% block title %}SoloX - Analysis{% endblock %}
 
-{% block css %}{% endblock %}
+{% block css %}
+<style>
+    .lazy-chart {
+        min-height: 240px;
+    }
+</style>
+{% endblock %}
 
 {% block page_title %}
 <a class="active" style="color: #1e71df" href="/report">Report</a>
@@ -300,7 +306,7 @@
             </div>
         </div>
         <div class="card-body">
-            <div id="chart-cpu"></div>
+            <div id="chart-cpu" class="lazy-chart"></div>
         </div>
     </div>
     <div class="card mem-card mt-3">
@@ -316,7 +322,7 @@
             </div>
         </div>
         <div class="card-body">
-            <div id="chart-mem"></div>
+            <div id="chart-mem" class="lazy-chart"></div>
         </div>
     </div>
     <div class="card fps-card mt-3">
@@ -332,7 +338,7 @@
             </div>
         </div>
         <div class="card-body">
-            <div id="chart-fps"></div>
+            <div id="chart-fps" class="lazy-chart"></div>
         </div>
     </div>
     {% if platform == 'Android' %}
@@ -349,7 +355,7 @@
             </div>
         </div>
         <div class="card-body">
-            <div id="chart-jank"></div>
+            <div id="chart-jank" class="lazy-chart"></div>
         </div>
     </div>
     <div class="card battery-card mt-3">
@@ -365,7 +371,7 @@
             </div>
         </div>
         <div class="card-body">
-            <div id="chart-battery"></div>
+            <div id="chart-battery" class="lazy-chart"></div>
         </div>
     </div>
     {% endif %}
@@ -382,7 +388,7 @@
             </div>
         </div>
         <div class="card-body">
-            <div id="chart-networkdata"></div>
+            <div id="chart-networkdata" class="lazy-chart"></div>
         </div>
     </div>
 
@@ -393,17 +399,62 @@
 <script>
 
     const platform = '{{ platform }}';
+    const SOLOX_REPORT_PLATFORM = '{{ platform }}';
+    const CHART_MAX_POINTS = 1200;
+    const loadedCharts = {};
 
     $(document).ready(function() {
-        $('#cpu_loading').click();
-        $('#mem_loading').click();
-        $('#fps_loading').click();
-        if(platform == 'Android'){
-            $('#jank_loading').click();
-            $('#battery_loading').click();
-        }
-        $('#networkdata_loading').click();
+        setupLazyCharts();
     });
+
+    function loadChartOnce(key, loader) {
+        if (loadedCharts[key]) {
+            return;
+        }
+        loadedCharts[key] = true;
+        loader();
+    }
+
+    function setupLazyCharts() {
+        const chartLoaders = [
+            ['cpu', '.cpu-card', function() { $('#cpu_loading').click(); }],
+            ['mem', '.mem-card', function() { $('#mem_loading').click(); }],
+            ['fps', '.fps-card', function() { $('#fps_loading').click(); }],
+            ['networkdata', '.networkdata-card', function() { $('#networkdata_loading').click(); }]
+        ];
+        if (platform == 'Android') {
+            chartLoaders.push(['jank', '.jank-card', function() { $('#jank_loading').click(); }]);
+            chartLoaders.push(['battery', '.battery-card', function() { $('#battery_loading').click(); }]);
+        }
+
+        if (!('IntersectionObserver' in window)) {
+            chartLoaders.forEach(function(item) {
+                loadChartOnce(item[0], item[2]);
+            });
+            return;
+        }
+
+        const observer = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+                if (entry.isIntersecting) {
+                    const key = entry.target.getAttribute('data-chart-key');
+                    const loader = chartLoaders.find(function(item) { return item[0] === key; });
+                    if (loader) {
+                        loadChartOnce(loader[0], loader[2]);
+                        observer.unobserve(entry.target);
+                    }
+                }
+            });
+        }, { rootMargin: '300px 0px' });
+
+        chartLoaders.forEach(function(item) {
+            const card = document.querySelector(item[1]);
+            if (card) {
+                card.setAttribute('data-chart-key', item[0]);
+                observer.observe(card);
+            }
+        });
+    }
 
     function options(type,dataLabels=false) {
         let options = {
@@ -441,6 +492,10 @@
         return options
     }
 
+    function isLogDataOk(data) {
+        return data && data.status !== 0;
+    }
+
     var cpu_chart = new ApexCharts(document.querySelector("#chart-cpu"), options('line'));
     cpu_chart.render();
     $('#cpu_loading').click(function () {
@@ -452,7 +507,8 @@
             data:{
                 scene:'{{ scene }}',
                 target:'cpu',
-                platform:platform
+                platform:SOLOX_REPORT_PLATFORM,
+                max_points: CHART_MAX_POINTS
             },
             beforeSend: function () {
                 SwalLoading('Loading','')
@@ -461,6 +517,9 @@
                 swal.close();
             },
             success: function (data) {
+                if (!isLogDataOk(data)) {
+                    return;
+                }
                 if(platform == 'Android'){
                     cpu_chart.updateSeries([{
                         name: 'app Usage',
@@ -492,7 +551,8 @@
                 data:{
                     scene:'{{ scene }}',
                     target:'battery',
-                    platform:platform
+                    platform:SOLOX_REPORT_PLATFORM,
+                    max_points: CHART_MAX_POINTS
                 },
                 beforeSend: function () {
                     SwalLoading('Loading','')
@@ -501,6 +561,9 @@
                     swal.close();
                 },
                 success: function (data) {
+                    if (!isLogDataOk(data)) {
+                        return;
+                    }
                     if(platform == 'Android'){
                         battery_chart.updateSeries([{
                             name: 'level',
@@ -530,7 +593,8 @@
                 data:{
                     scene:'{{ scene }}',
                     target:'jank',
-                    platform:platform
+                    platform:SOLOX_REPORT_PLATFORM,
+                    max_points: CHART_MAX_POINTS
                 },
                 beforeSend: function () {
                     SwalLoading('Loading','')
@@ -539,6 +603,9 @@
                     swal.close();
                 },
                 success: function (data) {
+                    if (!isLogDataOk(data)) {
+                        return;
+                    }
                     jank_chart.updateSeries([{
                         name: 'jank value',
                         data: data['log_data']
@@ -559,7 +626,8 @@
             data:{
                 scene:'{{ scene }}',
                 target:'fps',
-                platform:platform
+                platform:SOLOX_REPORT_PLATFORM,
+                max_points: CHART_MAX_POINTS
             },
             beforeSend: function () {
                 SwalLoading('Loading','')
@@ -568,6 +636,9 @@
                 swal.close();
             },
             success: function (data) {
+                if (!isLogDataOk(data)) {
+                    return;
+                }
                 fps_chart.updateSeries([{
                     name: 'fps value',
                     data: data['log_data']
@@ -587,7 +658,8 @@
             data:{
                 scene:'{{ scene }}',
                 target:'mem',
-                platform:platform
+                platform:SOLOX_REPORT_PLATFORM,
+                max_points: CHART_MAX_POINTS
             },
             beforeSend: function () {
                 SwalLoading('Loading','')
@@ -596,7 +668,10 @@
                 swal.close();
             },
             success: function (data) {
-                if(platform == 'Android'){
+                if (!isLogDataOk(data)) {
+                    return;
+                }
+                if(SOLOX_REPORT_PLATFORM == 'Android'){
                     mem_chart.updateSeries([{
                         name: 'total',
                         data: data['memTotalData']
@@ -628,7 +703,8 @@
             data:{
                 scene:'{{ scene }}',
                 target:'flow',
-                platform:platform
+                platform:SOLOX_REPORT_PLATFORM,
+                max_points: CHART_MAX_POINTS
             },
             beforeSend: function () {
                 SwalLoading('Loading','')
@@ -637,6 +713,9 @@
                 swal.close();
             },
             success: function (data) {
+                if (!isLogDataOk(data)) {
+                    return;
+                }
                 network_chart.updateSeries([{
                     name: 'upflow',
                     data: data['upFlow']

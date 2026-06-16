@@ -171,25 +171,52 @@ class file:
         else:
             return 'int'
 
-    def readLog(self, scene, filename):
+    def readLog(self, scene, filename, max_points=None):
         """Read apmlog file data"""
         log_data_list = []
         target_data_list = []
-        f = open(f'{self.report_dir}/{scene}/{filename}', "r")
-        lines = f.readlines()
-        for line in lines:
-            if isinstance(line.split('=')[1].strip(), int):
+        log_path = os.path.join(self.report_dir, scene, filename)
+        selected_indexes = None
+        if max_points:
+            try:
+                max_points = int(max_points)
+            except (TypeError, ValueError):
+                max_points = 0
+            if max_points <= 0:
+                max_points = 0
+            else:
+                with open(log_path, "r", encoding="utf-8") as source:
+                    total_lines = sum(1 for _ in source)
+                if total_lines > max_points:
+                    if max_points == 1:
+                        selected_indexes = {total_lines - 1}
+                    else:
+                        selected_indexes = {
+                            round(i * (total_lines - 1) / (max_points - 1))
+                            for i in range(max_points)
+                        }
+        f = open(log_path, "r")
+        for index, line in enumerate(f):
+            if selected_indexes is not None and index not in selected_indexes:
+                continue
+            if max_points and len(log_data_list) >= max_points:
+                break
+            target = line.split('=')
+            if len(target) < 2:
+                continue
+            value = target[1].strip()
+            if value.isdigit():
                 log_data_list.append({
-                    "x": line.split('=')[0].strip(),
-                    "y": int(line.split('=')[1].strip())
+                    "x": target[0].strip(),
+                    "y": int(value)
                 })
-                target_data_list.append(int(line.split('=')[1].strip()))
+                target_data_list.append(int(value))
             else:
                 log_data_list.append({
-                    "x": line.split('=')[0].strip(),
-                    "y": float(line.split('=')[1].strip())
+                    "x": target[0].strip(),
+                    "y": float(value)
                 })
-                target_data_list.append(float(line.split('=')[1].strip()))
+                target_data_list.append(float(value))
         return log_data_list, target_data_list
 
     def approximateSize(self, size, a_kilobyte_is_1024_bytes=True):

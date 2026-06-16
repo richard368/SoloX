@@ -326,34 +326,35 @@ def getLogData():
     scene = request.args.get('scene')
     target = request.args.get('target')
     platform = request.args.get('platform')
+    max_points = request.args.get('max_points') or request.form.get('max_points')
     try:
         if target == 'cpu':
-            cpuAppData = file().readLog(scene=scene, filename='cpu_app.log')[0]
+            cpuAppData = file().readLog(scene=scene, filename='cpu_app.log', max_points=max_points)[0]
             if platform == 'Android':
-                cpuSysData = file().readLog(scene=scene, filename='cpu_sys.log')[0]
+                cpuSysData = file().readLog(scene=scene, filename='cpu_sys.log', max_points=max_points)[0]
                 result = {'status': 1, 'cpuAppData': cpuAppData, 'cpuSysData': cpuSysData}
             else:
                 result = {'status': 1, 'cpuAppData': cpuAppData}
         elif target == 'mem':
-            memTotalData = file().readLog(scene=scene, filename='mem_total.log')[0]
+            memTotalData = file().readLog(scene=scene, filename='mem_total.log', max_points=max_points)[0]
             if platform == 'Android':
-                memNativeData = file().readLog(scene=scene, filename='mem_native.log')[0]
-                memDalvikData = file().readLog(scene=scene, filename='mem_dalvik.log')[0]
+                memNativeData = file().readLog(scene=scene, filename='mem_native.log', max_points=max_points)[0]
+                memDalvikData = file().readLog(scene=scene, filename='mem_dalvik.log', max_points=max_points)[0]
                 result = {'status': 1, 'memTotalData': memTotalData, 'memNativeData': memNativeData,
                           'memDalvikData': memDalvikData}
             else:
                 result = {'status': 1, 'memTotalData': memTotalData}
 
         elif target == 'battery':
-            batteryLevel = file().readLog(scene=scene, filename='battery_level.log')[0]
-            batteryTem = file().readLog(scene=scene, filename='battery_tem.log')[0]
+            batteryLevel = file().readLog(scene=scene, filename='battery_level.log', max_points=max_points)[0]
+            batteryTem = file().readLog(scene=scene, filename='battery_tem.log', max_points=max_points)[0]
             result = {'status': 1, 'batteryLevel': batteryLevel, 'batteryTem': batteryTem}
         elif target == 'flow':
-            upFlow = file().readLog(scene=scene, filename='upflow.log')[0]
-            downFlow = file().readLog(scene=scene, filename='downflow.log')[0]
+            upFlow = file().readLog(scene=scene, filename='upflow.log', max_points=max_points)[0]
+            downFlow = file().readLog(scene=scene, filename='downflow.log', max_points=max_points)[0]
             result = {'status': 1, 'upFlow': upFlow, 'downFlow': downFlow}
         else:
-            log_data = file().readLog(scene=scene, filename=f'{target}.log')[0]
+            log_data = file().readLog(scene=scene, filename=f'{target}.log', max_points=max_points)[0]
             result = {'status': 1, 'log_data': log_data}
     except Exception as e:
         result = {'status': 0, 'msg': str(e)}
